@@ -270,8 +270,9 @@ class TestJwtValuePattern:
         assert not handler.is_sensible_value(value)
         assert default_sensitive_analyzer(Evidence(value=value), handler._name_pattern, handler._value_pattern) == []
 
-    # Bounds sit about 10x above the linear pattern and below the old quadratic pattern (0.8 s and 13 s).
-    @pytest.mark.parametrize("size,bound", [(32_768, 0.25), (131_072, 1.0)], ids=["32768", "131072"])
+    # Both sizes stay within MAX_REDACTION_VALUE_LENGTH so the JWT pattern runs. Bounds sit well above the
+    # linear pattern (about 1 ms) and below the old quadratic one (about 0.1 s and 0.4 s locally).
+    @pytest.mark.parametrize("size,bound", [(16_384, 0.05), (32_768, 0.2)], ids=["16384", "32768"])
     def test_jwt_value_redaction_takes_linear_time(self, size, bound):
         handler = SensitiveHandler()
         value = ("eyJ" * (size // 3 + 1))[:size]
