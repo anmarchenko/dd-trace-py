@@ -1,9 +1,15 @@
 """Unit tests for SensitiveHandler.to_redacted_json focusing on sensitive/tainted range overlap."""
 
 import copy
+import time
+
+import pytest
 
 from ddtrace.appsec._iast._evidence_redaction._sensitive_handler import SensitiveHandler
+from ddtrace.appsec._iast._evidence_redaction.default_sensitive_analyzer import default_sensitive_analyzer
+from ddtrace.appsec._iast.reporter import Evidence
 from ddtrace.appsec._iast.reporter import Source
+from ddtrace.internal.settings.asm import config as asm_config
 
 
 def _make_source(name="param", value="tainted_value", origin="http.request.parameter"):
@@ -200,3 +206,70 @@ class TestRemoveMethod:
         handler = SensitiveHandler()
         result = handler._remove({"start": 0, "end": 20}, {"start": 5, "end": 15})
         assert result == [{"start": 0, "end": 5}, {"start": 15, "end": 20}]
+
+
+_JWT = (
+    "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9"
+    ".eyJzdWIiOiIxMjM0NTY3ODkwIiwibmFtZSI6IkpvaG4gRG9lIiwiaWF0IjoxNTE2MjM5MDIyfQ"
+    ".SflKxwRJSMeKKF2QT4fwpMeJf36POk6yJV_adQssw5c"
+)
+
+
+class TestJwtValuePattern:
+    """The JWT branch of the default value pattern detects tokens in linear time."""
+
+    def test_default_value_pattern_uses_linear_jwt_branch(self):
+        pattern = asm_config._iast_redaction_value_pattern
+        assert r"ey[I-L][\w=-]+\.ey[I-L]" not in pattern
+        assert r"ey[I-L](?:(?!ey[I-L])[\w=-])+\.ey[I-L][\w=-]+(\.[\w.+\/=-]+)?" in pattern
+
+    @pytest.mark.parametrize(
+        "value",
+        [
+            _JWT,
+            _JWT.rsplit(".", 1)[0],
+            _JWT.rsplit(".", 1)[0] + ".",
+            "EYJA.EYLB",
+            "Bearer " + _JWT,
+            "a=1&jwt=" + _JWT + "&b=2",
+            '{"id_token":"' + _JWT + '"}',
+            "line1\n" + _JWT + "\nline3",
+            "x" + _JWT,
+        ],
+        ids=[
+            "three-segments",
+            "two-segments",
+            "trailing-dot",
+            "upper-case",
+            "bearer",
+            "query",
+            "json",
+            "lines",
+            "glued",
+        ],
+    )
+    def test_jwt_value_is_sensitive(self, value):
+        handler = SensitiveHandler()
+        assert handler.is_sensible_value(value)
+        ranges = default_sensitive_analyzer(Evidence(value=value), handler._name_pattern, handler._value_pattern)
+        assert ranges == [{"start": 0, "end": len(value)}]
+
+    @pytest.mark.parametrize(
+        "value",
+        ["eyJ" * 1000, "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9", "eyJabc.notjwt", "hello world"],
+        ids=["repeated-header-start", "header-only", "second-segment-not-jwt", "plain-text"],
+    )
+    def test_non_jwt_value_is_not_sensitive(self, value):
+        handler = SensitiveHandler()
+        assert not handler.is_sensible_value(value)
+        assert default_sensitive_analyzer(Evidence(value=value), handler._name_pattern, handler._value_pattern) == []
+
+    # Bounds sit about 10x above the linear pattern and below the old quadratic pattern (0.8 s and 13 s).
+    @pytest.mark.parametrize("size,bound", [(32_768, 0.25), (131_072, 1.0)], ids=["32768", "131072"])
+    def test_jwt_value_redaction_takes_linear_time(self, size, bound):
+        handler = SensitiveHandler()
+        value = ("eyJ" * (size // 3 + 1))[:size]
+        start = time.perf_counter()
+        handler.is_sensible_value(value)
+        default_sensitive_analyzer(Evidence(value=value), handler._name_pattern, handler._value_pattern)
+        assert time.perf_counter() - start < bound
