@@ -2,12 +2,14 @@
 
 import copy
 import time
+import tracemalloc
 
 import pytest
 
 from ddtrace.appsec._iast._evidence_redaction._sensitive_handler import SensitiveHandler
 from ddtrace.appsec._iast._evidence_redaction.default_sensitive_analyzer import default_sensitive_analyzer
 from ddtrace.appsec._iast._report_types import Evidence
+from ddtrace.appsec._iast.constants import MAX_REDACTION_VALUE_LENGTH
 from ddtrace.appsec._iast.reporter import Source
 from ddtrace.internal.settings.asm import config as asm_config
 
@@ -277,3 +279,21 @@ class TestJwtValuePattern:
         handler.is_sensible_value(value)
         default_sensitive_analyzer(Evidence(value=value), handler._name_pattern, handler._value_pattern)
         assert time.perf_counter() - start < bound
+
+    def test_value_over_max_length_is_redacted_without_regex(self):
+        handler = SensitiveHandler()
+        value = "eyJ" + "a" * MAX_REDACTION_VALUE_LENGTH
+        tracemalloc.start()
+        try:
+            assert handler.is_sensible_value(value)
+            ranges = default_sensitive_analyzer(Evidence(value=value), handler._name_pattern, handler._value_pattern)
+            _, peak = tracemalloc.get_traced_memory()
+        finally:
+            tracemalloc.stop()
+        assert ranges == [{"start": 0, "end": len(value)}]
+        # The value pattern would allocate several MiB on this input; skipping it keeps the peak small.
+        assert peak < 1024 * 1024
+
+    def test_value_at_max_length_still_uses_regex(self):
+        handler = SensitiveHandler()
+        assert not handler.is_sensible_value("a" * MAX_REDACTION_VALUE_LENGTH)

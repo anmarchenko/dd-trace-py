@@ -2,5 +2,6 @@
 security:
   - |
     Code Security (IAST): Fixes excessive CPU use during vulnerability report redaction when a request value
-    contains long text that resembles the start of a JSON Web Token. Applications that set
+    contains long text that resembles the start of a JSON Web Token. Values longer than 32 KiB are now
+    fully redacted without running the redaction value pattern. Applications that set
     ``DD_IAST_REDACTION_VALUE_PATTERN`` keep their own pattern.
