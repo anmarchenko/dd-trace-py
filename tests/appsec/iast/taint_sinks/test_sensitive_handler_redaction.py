@@ -1,4 +1,4 @@
-"""Unit tests for SensitiveHandler.to_redacted_json focusing on sensitive/tainted range overlap."""
+"""Unit tests for SensitiveHandler: sensitive/tainted range overlap and the default value pattern."""
 
 import copy
 import time
@@ -7,7 +7,7 @@ import pytest
 
 from ddtrace.appsec._iast._evidence_redaction._sensitive_handler import SensitiveHandler
 from ddtrace.appsec._iast._evidence_redaction.default_sensitive_analyzer import default_sensitive_analyzer
-from ddtrace.appsec._iast.reporter import Evidence
+from ddtrace.appsec._iast._report_types import Evidence
 from ddtrace.appsec._iast.reporter import Source
 from ddtrace.internal.settings.asm import config as asm_config
 
@@ -221,7 +221,7 @@ class TestJwtValuePattern:
     def test_default_value_pattern_uses_linear_jwt_branch(self):
         pattern = asm_config._iast_redaction_value_pattern
         assert r"ey[I-L][\w=-]+\.ey[I-L]" not in pattern
-        assert r"ey[I-L](?:(?!ey[I-L])[\w=-])+\.ey[I-L][\w=-]+(\.[\w.+\/=-]+)?" in pattern
+        assert r"ey[I-L](?:(?!ey[I-L][\w=-])[\w=-])+\.ey[I-L][\w=-]+(\.[\w.+\/=-]+)?" in pattern
 
     @pytest.mark.parametrize(
         "value",
@@ -235,6 +235,8 @@ class TestJwtValuePattern:
             '{"id_token":"' + _JWT + '"}',
             "line1\n" + _JWT + "\nline3",
             "x" + _JWT,
+            "eyJaeyJb.eyJc",
+            "eyJZLeyj.EYLay",
         ],
         ids=[
             "three-segments",
@@ -246,6 +248,8 @@ class TestJwtValuePattern:
             "json",
             "lines",
             "glued",
+            "header-with-inner-start",
+            "header-ending-in-start",
         ],
     )
     def test_jwt_value_is_sensitive(self, value):
