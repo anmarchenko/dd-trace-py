@@ -296,6 +296,7 @@ class TestExposureReporting:
             mock_details_a.error_message = None
             mock_details_a.do_log = True  # Enable exposure logging
             mock_details_a.serial_id = None
+            mock_details_a.dependency_evaluations = []
             mock_details_a.features = None
             mock_resolve.return_value = mock_details_a
 
@@ -317,6 +318,7 @@ class TestExposureReporting:
             mock_details_b.error_message = None
             mock_details_b.do_log = True  # Enable exposure logging
             mock_details_b.serial_id = None
+            mock_details_b.dependency_evaluations = []
             mock_details_b.features = None
             mock_resolve.return_value = mock_details_b
 
@@ -338,6 +340,7 @@ class TestExposureReporting:
             mock_details_b2.error_message = None
             mock_details_b2.do_log = True  # Enable exposure logging
             mock_details_b2.serial_id = None
+            mock_details_b2.dependency_evaluations = []
             mock_details_b2.features = None
             mock_resolve.return_value = mock_details_b2
 
@@ -356,6 +359,7 @@ class TestExposureReporting:
             mock_details_a2.error_message = None
             mock_details_a2.do_log = True  # Enable exposure logging
             mock_details_a2.serial_id = None
+            mock_details_a2.dependency_evaluations = []
             mock_details_a2.features = None
             mock_resolve.return_value = mock_details_a2
 
@@ -404,6 +408,7 @@ class TestExposureReporting:
             mock_details.error_message = None
             mock_details.do_log = False  # Exposure logging disabled
             mock_details.serial_id = None
+            mock_details.dependency_evaluations = []
             mock_details.features = None
             mock_resolve.return_value = mock_details
 
@@ -436,6 +441,7 @@ class TestExposureReporting:
             mock_details.error_message = None
             mock_details.do_log = True  # Exposure logging enabled
             mock_details.serial_id = None
+            mock_details.dependency_evaluations = []
             mock_details.features = None
             mock_resolve.return_value = mock_details
 
